@@ -28,6 +28,11 @@ class ProviderDefinition {
   /// GET target for the model list.
   final String modelsUrl;
 
+  /// Alternative POST target billed against a GLM Coding Plan subscription
+  /// instead of the pay-as-you-go balance. Null when the provider has no
+  /// such channel.
+  final String? codingChatUrl;
+
   final String defaultModel;
   final String envKey;
 
@@ -43,6 +48,7 @@ class ProviderDefinition {
     required this.chatUrl,
     required this.modelsUrl,
     required this.defaultModel,
+    this.codingChatUrl,
     required this.envKey,
     required this.fallbackModels,
     this.modelsRequireAuth = false,
@@ -112,6 +118,8 @@ class ProviderCatalog {
       label: 'GLM (BigModel)',
       chatUrl: 'https://open.bigmodel.cn/api/paas/v4/chat/completions',
       modelsUrl: 'https://open.bigmodel.cn/api/paas/v4/models',
+      codingChatUrl:
+          'https://open.bigmodel.cn/api/coding/paas/v4/chat/completions',
       defaultModel: glmDefaultModel,
       envKey: 'GLM_API_KEY',
       fallbackModels: glmFallbackModels,

@@ -57,7 +57,12 @@ lib/
 │   ├── model_catalog_service.dart  fetches /models, filters text->text & non-deprecated,
 │   │                          sorts, caches in SharedPreferences (TTL 24h), fallback list
 │   ├── chat_api_service.dart  sendMessage / sendMessageStream, ChatApiException,
-│   │                          retry with backoff on 429 (non-stream path only)
+│   │                          retry with backoff on 429 (non-stream path only);
+│   │                          on GLM arrears (code 1113) retries once against the
+│   │                          Coding Plan endpoint /api/coding/paas/v4, whose quota
+│   │                          comes from a GLM Coding Plan subscription
+│   ├── glm_error_codes.dart   GLM business error codes (1000-1321) → English texts;
+│   │                          arrears + retryable-code constants
 │   ├── sse_decoder.dart       StreamTransformer<List<int>, String> — chunk-safe UTF-8 +
 │   │                          line buffering, builds `data:` events, stops at [DONE]
 │   └── chat_storage_service.dart  MessageStore interface + Hive-backed implementation
@@ -81,6 +86,11 @@ lib/
   so switching provider/model mid-session takes effect on the next message.
 - **Model ids differ per provider** (`glm-5.3` vs `z-ai/glm-5.3`) — the selected
   model is stored per provider (`model_glm` / `model_openrouter` prefs keys).
+- **GLM has two chat endpoints**: `/api/paas/v4` (pay-as-you-go balance) and
+  `/api/coding/paas/v4` (GLM Coding Plan subscription). The service starts with
+  the former and falls back to the latter only on error code 1113 (arrears).
+  Only codes 1302/1305 count as retryable rate limits — GLM reports arrears,
+  expired plans and quota caps with HTTP 429 too.
 - **Keys never live in code.** They come from `.env` (see below). Verify with:
   `grep -rn "<key-prefix>" lib test README.md CLAUDE.md packaging` → must be empty.
 
