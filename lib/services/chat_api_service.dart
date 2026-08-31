@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 
 import 'package:unichat/config/providers.dart';
 import 'package:unichat/models/api_models.dart';
+import 'package:unichat/models/chat_attachment.dart';
 import 'package:unichat/models/chat_message.dart';
 import 'package:unichat/services/glm_error_codes.dart';
 import 'package:unichat/services/sse_decoder.dart';
@@ -50,23 +51,78 @@ class ChatApiService {
   void _ensureKey(String apiKey, ProviderDefinition def) {
     if (apiKey.isEmpty) {
       throw ChatApiException(
-        'API key is not configured. Set ${def.envKey} in .env '
-        'or in ~/.config/unichat/env.',
+        'API key is not configured. Enter the ${def.label} key in Settings.',
       );
     }
   }
 
   List<ApiChatMessage> _toApiMessages(List<ChatMessage> messages) {
     // Drop empty assistant placeholders so the provider never receives a
-    // blank trailing message.
+    // blank trailing message (user messages with only attachments stay).
     return [
       for (final msg in messages)
-        if (!(msg.isUser == false && msg.content.trim().isEmpty))
-          ApiChatMessage(
-            role: msg.isUser ? 'user' : 'assistant',
-            content: msg.content,
-          ),
+        if (msg.isUser ||
+            msg.content.trim().isNotEmpty ||
+            (msg.attachments?.isNotEmpty ?? false))
+          _toApiMessage(msg),
     ];
+  }
+
+  ApiChatMessage _toApiMessage(ChatMessage msg) {
+    final role = msg.isUser ? 'user' : 'assistant';
+    final attachments = msg.attachments ?? const <ChatAttachment>[];
+
+    // Text attachments are folded into the prompt as fenced blocks.
+    final text = StringBuffer(msg.content);
+    for (final attachment in attachments) {
+      final textContent = attachment.textContent;
+      if (attachment.isImage || textContent == null || textContent.isEmpty) {
+        continue;
+      }
+      final fence = _fenceLanguageOf(attachment.name);
+      text.write(
+        '\n\nAttached file `${attachment.name}`:'
+        '\n```$fence\n$textContent\n```',
+      );
+    }
+    final combined = text.toString();
+
+    // Image attachments turn the content into multimodal parts.
+    final images = [
+      for (final attachment in attachments)
+        if (attachment.isImage) attachment,
+    ];
+    if (images.isEmpty) {
+      return ApiChatMessage(role: role, content: combined);
+    }
+
+    return ApiChatMessage(
+      role: role,
+      contentParts: [
+        if (combined.trim().isNotEmpty) {'type': 'text', 'text': combined},
+        for (final image in images)
+          {
+            'type': 'image_url',
+            'image_url': {
+              'url': 'data:${image.mime};base64,${image.base64Content}',
+            },
+          },
+      ],
+    );
+  }
+
+  static String _fenceLanguageOf(String fileName) {
+    const languages = {
+      'dart': 'dart', 'py': 'python', 'js': 'javascript', 'ts': 'typescript',
+      'jsx': 'jsx', 'tsx': 'tsx', 'java': 'java', 'kt': 'kotlin',
+      'rs': 'rust', 'go': 'go', 'rb': 'ruby', 'php': 'php', 'c': 'c',
+      'h': 'c', 'cpp': 'cpp', 'cs': 'csharp', 'sh': 'bash', 'bash': 'bash',
+      'sql': 'sql', 'json': 'json', 'yaml': 'yaml', 'yml': 'yaml',
+      'html': 'html', 'xml': 'xml', 'css': 'css',
+    };
+    final dot = fileName.lastIndexOf('.');
+    if (dot <= 0 || dot == fileName.length - 1) return '';
+    return languages[fileName.substring(dot + 1).toLowerCase()] ?? '';
   }
 
   /// Non-streaming completion with retry/backoff on rate limiting.

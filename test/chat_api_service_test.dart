@@ -1,9 +1,11 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:unichat/config/providers.dart';
+import 'package:unichat/models/chat_attachment.dart';
 import 'package:unichat/models/chat_message.dart';
 import 'package:unichat/services/chat_api_service.dart';
 
@@ -24,6 +26,7 @@ class _ScriptedAdapter implements HttpClientAdapter {
 
   int standardCalls = 0;
   int codingCalls = 0;
+  Map<String, dynamic>? lastRequestBody;
 
   @override
   Future<ResponseBody> fetch(
@@ -40,6 +43,13 @@ class _ScriptedAdapter implements HttpClientAdapter {
       codingCalls++;
     } else {
       standardCalls++;
+    }
+    // dio's transformer may hand us the JSON string instead of the map.
+    final data = options.data;
+    if (data is Map<String, dynamic>) {
+      lastRequestBody = data;
+    } else if (data is String) {
+      lastRequestBody = jsonDecode(data) as Map<String, dynamic>;
     }
     return ResponseBody.fromString(b, s, headers: {
       Headers.contentTypeHeader: [Headers.jsonContentType],
@@ -181,5 +191,56 @@ void main() {
     expect(error, isNotNull);
     expect(error!.message, contains('flagged'));
     expect(error.glmCode, '1301');
+  });
+
+  test('image attachments are sent as multimodal image_url parts', () async {
+    final adapter = _ScriptedAdapter(
+      200,
+      '{"id":"1","choices":[{"index":0,"message":{"role":"assistant",'
+          '"content":"ok"},"finish_reason":"stop"}]}',
+    );
+    final pngBytes = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    );
+    final message = ChatMessage.createUser(
+      id: '1',
+      content: 'what is this?',
+      attachments: [
+        ChatAttachment.fromBytes(name: 'pic.png', bytes: pngBytes),
+        const ChatAttachment(
+          name: 'notes.txt',
+          mime: 'text/plain',
+          textContent: 'hello notes',
+        ),
+      ],
+    );
+
+    await _service(adapter).sendMessage(
+      provider: AppProvider.openrouter,
+      model: 'z-ai/glm-5.3',
+      apiKey: 'k',
+      messages: [message],
+    );
+
+    final body = adapter.lastRequestBody!;
+    final messages = body['messages'] as List<dynamic>;
+    expect(messages, hasLength(1));
+    final content = messages.single['content'];
+    expect(content, isA<List<dynamic>>());
+
+    final parts = content as List<dynamic>;
+    // Text part carries both the prompt and the folded text attachment.
+    final textPart =
+        parts.firstWhere((p) => p['type'] == 'text') as Map<String, dynamic>;
+    expect(textPart['text'], contains('what is this?'));
+    expect(textPart['text'], contains('Attached file `notes.txt`'));
+    expect(textPart['text'], contains('hello notes'));
+
+    final imagePart = parts
+        .firstWhere((p) => p['type'] == 'image_url') as Map<String, dynamic>;
+    final url = (imagePart['image_url'] as Map<String, dynamic>)['url']
+        as String;
+    expect(url, startsWith('data:image/png;base64,'));
+    expect(url, endsWith(base64Encode(pngBytes)));
   });
 }

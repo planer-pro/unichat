@@ -1,7 +1,7 @@
 name: unichat
 description: UniChat — a multi-provider AI chat client (GLM / BigModel and OpenRouter).
 publish_to: 'none'
-version: 2.0.0+1
+version: 2.1.0+1
 
 environment:
   sdk: '>=3.10.0 <4.0.0'
@@ -15,7 +15,7 @@ dependencies:
   hive: ^2.2.3
   hive_flutter: ^1.1.0
   json_annotation: ^4.8.1
-  flutter_dotenv: ^5.1.0
+  file_picker: ^10.3.3
   flutter_markdown: ^0.7.4
   markdown: ^7.2.0
 
@@ -29,6 +29,3 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-
-  assets:
-    - .env

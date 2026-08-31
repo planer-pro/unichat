@@ -20,7 +20,7 @@ Map<String, dynamic> _$ChatCompletionRequestToJson(
     ChatCompletionRequest instance) {
   final val = <String, dynamic>{
     'model': instance.model,
-    'messages': instance.messages,
+    'messages': instance.messages.map((e) => e.toJson()).toList(),
   };
 
   void writeNotNull(String key, dynamic value) {
@@ -37,13 +37,10 @@ ApiChatMessage _$ApiChatMessageFromJson(Map<String, dynamic> json) =>
     ApiChatMessage(
       role: json['role'] as String,
       content: json['content'] as String?,
+      contentParts: (json['contentParts'] as List<dynamic>?)
+          ?.map((e) => e as Map<String, dynamic>)
+          .toList(),
     );
-
-Map<String, dynamic> _$ApiChatMessageToJson(ApiChatMessage instance) =>
-    <String, dynamic>{
-      'role': instance.role,
-      'content': instance.content,
-    };
 
 ChatCompletionResponse _$ChatCompletionResponseFromJson(
         Map<String, dynamic> json) =>

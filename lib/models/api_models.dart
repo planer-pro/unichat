@@ -4,7 +4,7 @@ part 'api_models.g.dart';
 
 /// Request body for the OpenAI-compatible `chat/completions` endpoint used by
 /// both GLM (BigModel) and OpenRouter.
-@JsonSerializable()
+@JsonSerializable(explicitToJson: true)
 class ChatCompletionRequest {
   final String model;
   final List<ApiChatMessage> messages;
@@ -23,20 +23,36 @@ class ChatCompletionRequest {
 
 /// A single message exchanged with the API. [content] is nullable because
 /// OpenRouter reasoning models legitimately emit `content: null` deltas.
-@JsonSerializable()
+///
+/// Requests with image attachments serialize [contentParts] (OpenAI-style
+/// multimodal parts) instead of the plain [content] string — hence the
+/// hand-written [toJson]; the generated one cannot map two fields onto the
+/// same `content` key.
+@JsonSerializable(createToJson: false)
 class ApiChatMessage {
   final String role;
   final String? content;
 
+  /// Multimodal alternative to [content] for outgoing requests:
+  /// `{"type": "text", ...}` / `{"type": "image_url", ...}` parts.
+  @JsonKey(includeIfNull: false)
+  final List<Map<String, dynamic>>? contentParts;
+
   ApiChatMessage({
     required this.role,
     this.content,
+    this.contentParts,
   });
 
   factory ApiChatMessage.fromJson(Map<String, dynamic> json) =>
       _$ApiChatMessageFromJson(json);
 
-  Map<String, dynamic> toJson() => _$ApiChatMessageToJson(this);
+  Map<String, dynamic> toJson() {
+    if (contentParts != null) {
+      return {'role': role, 'content': contentParts};
+    }
+    return {'role': role, if (content != null) 'content': content};
+  }
 }
 
 @JsonSerializable()

@@ -24,13 +24,14 @@ class ChatMessageAdapter extends TypeAdapter<ChatMessage> {
       isStreaming: fields[4] as bool,
       isEditable: fields[5] as bool,
       codeBlocks: (fields[6] as List?)?.cast<String>(),
+      attachments: (fields[7] as List?)?.cast<ChatAttachment>(),
     );
   }
 
   @override
   void write(BinaryWriter writer, ChatMessage obj) {
     writer
-      ..writeByte(7)
+      ..writeByte(8)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -44,7 +45,9 @@ class ChatMessageAdapter extends TypeAdapter<ChatMessage> {
       ..writeByte(5)
       ..write(obj.isEditable)
       ..writeByte(6)
-      ..write(obj.codeBlocks);
+      ..write(obj.codeBlocks)
+      ..writeByte(7)
+      ..write(obj.attachments);
   }
 
   @override

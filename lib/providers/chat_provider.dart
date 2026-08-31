@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:unichat/models/chat_attachment.dart';
 import 'package:unichat/models/chat_message.dart';
 import 'package:unichat/providers/config_provider.dart';
 import 'package:unichat/services/chat_api_service.dart';
 import 'package:unichat/services/chat_storage_service.dart';
-import 'package:unichat/services/env_service.dart';
 
 enum ChatStatus { idle, sending, error }
 
@@ -85,12 +85,31 @@ class ChatNotifier extends StateNotifier<ChatState> {
     }
   }
 
-  /// Sends a user message and requests the assistant reply (streaming).
-  Future<void> sendMessage(String content) async {
-    final text = content.trim();
-    if (text.isEmpty || state.status == ChatStatus.sending) return;
+  /// Public wrapper used by the history drawer after the message store was
+  /// replaced behind the notifier's back (opening an archived conversation).
+  Future<void> reloadMessages() => _loadMessages();
 
-    final userMessage = ChatMessage.createUser(id: _newId('user'), content: text);
+  /// Sends a user message and requests the assistant reply (streaming).
+  /// [attachments] carries files picked next to the input field; a message
+  /// may consist of attachments alone (e.g. just an image).
+  Future<void> sendMessage(
+    String content, {
+    List<ChatAttachment>? attachments,
+  }) async {
+    final text = content.trim();
+    final hasAttachments = attachments != null && attachments.isNotEmpty;
+    if ((text.isEmpty && !hasAttachments) ||
+        state.status == ChatStatus.sending) {
+      return;
+    }
+
+    final userMessage = ChatMessage.createUser(
+      id: _newId('user'),
+      content: text,
+      attachments: hasAttachments
+          ? List<ChatAttachment>.unmodifiable(attachments)
+          : null,
+    );
     state = state.copyWith(
       messages: [...state.messages, userMessage],
       status: ChatStatus.sending,
@@ -117,7 +136,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
     );
 
     final config = _ref.read(configProvider);
-    final apiKey = EnvService.get(config.definition.envKey);
+    final apiKey = config.apiKey;
 
     _streamSubscription?.cancel();
     _streamSubscription = _apiService

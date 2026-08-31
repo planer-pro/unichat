@@ -6,15 +6,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unichat/app.dart';
 import 'package:unichat/providers/chat_provider.dart';
 import 'package:unichat/providers/config_provider.dart';
+import 'package:unichat/providers/history_provider.dart';
 
 import 'fakes.dart';
 
 void main() {
   testWidgets('renders the UniChat home screen', (tester) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'legacy_keys_imported': true});
     await tester.pumpWidget(ProviderScope(
       overrides: [
         storageServiceProvider.overrideWithValue(FakeMessageStore()),
+        conversationStoreProvider.overrideWithValue(FakeConversationStore()),
         modelCatalogServiceProvider.overrideWithValue(NoopCatalogService()),
       ],
       child: const App(),
@@ -29,12 +31,13 @@ void main() {
 
   testWidgets('sending a message streams the reply into the chat state',
       (tester) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'legacy_keys_imported': true});
     final store = FakeMessageStore();
     final api = ScriptedChatApi(() => Stream.fromIterable(['Hello', ' world']));
     final container = ProviderContainer(overrides: [
       apiServiceProvider.overrideWithValue(api),
       storageServiceProvider.overrideWithValue(store),
+      conversationStoreProvider.overrideWithValue(FakeConversationStore()),
       modelCatalogServiceProvider.overrideWithValue(NoopCatalogService()),
     ]);
     addTearDown(container.dispose);

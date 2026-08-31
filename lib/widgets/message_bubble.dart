@@ -1,10 +1,15 @@
-import 'package:flutter/material.dart';
+import 'dart:convert';
 
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:unichat/models/chat_attachment.dart';
 import 'package:unichat/models/chat_message.dart';
+import 'package:unichat/providers/config_provider.dart';
 import 'package:unichat/widgets/markdown_message.dart';
 import 'package:unichat/widgets/message_actions.dart';
 
-class MessageBubble extends StatelessWidget {
+class MessageBubble extends ConsumerWidget {
   final ChatMessage message;
   final VoidCallback? onCopy;
   final VoidCallback? onEdit;
@@ -17,8 +22,9 @@ class MessageBubble extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final config = ref.watch(configProvider);
     final isUser = message.isUser;
 
     return Align(
@@ -49,10 +55,14 @@ class MessageBubble extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (message.attachments?.isNotEmpty ?? false)
+                    _AttachmentStrip(attachments: message.attachments!),
                   if (message.content.isNotEmpty)
                     MarkdownMessage(
                       content: message.content,
                       isUser: isUser,
+                      messageFontSize: config.messageFontSize,
+                      codeFontSize: config.codeFontSize,
                     ),
                   if (message.isStreaming)
                     const Padding(
@@ -106,5 +116,81 @@ class MessageBubble extends StatelessWidget {
     } else {
       return '${timestamp.day}/${timestamp.month}/${timestamp.year}';
     }
+  }
+}
+
+/// Thumbnails for image attachments and file chips for text attachments,
+/// shown above the message text.
+class _AttachmentStrip extends StatelessWidget {
+  final List<ChatAttachment> attachments;
+
+  const _AttachmentStrip({required this.attachments});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final attachment in attachments)
+            if (attachment.isImage && attachment.base64Content != null)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.memory(
+                  base64Decode(attachment.base64Content!),
+                  width: 140,
+                  height: 140,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) => _fileChip(
+                    theme,
+                    Icons.broken_image_outlined,
+                    attachment.name,
+                  ),
+                ),
+              )
+            else
+              _fileChip(
+                theme,
+                attachment.isImage
+                    ? Icons.image_outlined
+                    : Icons.description_outlined,
+                attachment.name,
+              ),
+        ],
+      ),
+    );
+  }
+
+  Widget _fileChip(ThemeData theme, IconData icon, String name) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: theme.colorScheme.onSurface.withValues(alpha: 0.15),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: theme.colorScheme.onSurfaceVariant),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              name,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

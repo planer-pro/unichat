@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:unichat/models/chat_attachment.dart';
 import 'package:unichat/models/chat_message.dart';
 import 'package:unichat/providers/chat_provider.dart';
 import 'package:unichat/providers/config_provider.dart';
+import 'package:unichat/providers/history_provider.dart';
 import 'package:unichat/screens/settings_screen.dart';
+import 'package:unichat/widgets/chat_history_drawer.dart';
 import 'package:unichat/widgets/chat_input_field.dart';
 import 'package:unichat/widgets/edit_message_dialog.dart';
 import 'package:unichat/widgets/message_bubble.dart';
@@ -46,41 +49,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     });
   }
 
-  void _handleSend() {
-    final text = _textController.text;
-    if (text.trim().isEmpty) return;
-
-    ref.read(chatProvider.notifier).sendMessage(text);
-    _textController.clear();
+  void _handleSend(String text, List<ChatAttachment> attachments) {
+    ref
+        .read(chatProvider.notifier)
+        .sendMessage(text, attachments: attachments);
     _scrollToBottom();
-  }
-
-  Future<void> _showClearDialog() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        title: const Text('Clear Chat History'),
-        content: const Text('Are you sure you want to clear all messages?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(
-              foregroundColor: Colors.red,
-            ),
-            child: const Text('Clear'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true && mounted) {
-      await ref.read(chatProvider.notifier).clearChat();
-    }
   }
 
   Future<void> _showErrorDialog(String error) async {
@@ -148,6 +121,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     return Scaffold(
       backgroundColor: colorScheme.surface,
+      drawer: const ChatHistoryDrawer(),
       appBar: AppBar(
         backgroundColor: colorScheme.surface,
         elevation: 0,
@@ -184,31 +158,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             ),
             tooltip: 'Settings',
           ),
-          if (chatState.messages.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.delete_outline),
-              onPressed: _showClearDialog,
-              tooltip: 'Clear chat',
-            ),
-          PopupMenuButton<String>(
-            onSelected: (value) {
-              if (value == 'retry') {
-                ref.read(chatProvider.notifier).retryLastMessage();
-              }
-            },
-            itemBuilder: (context) => [
-              if (chatState.status == ChatStatus.error)
-                const PopupMenuItem(
-                  value: 'retry',
-                  child: Row(
-                    children: [
-                      Icon(Icons.refresh, size: 20),
-                      SizedBox(width: 12),
-                      Text('Retry last message'),
-                    ],
-                  ),
-                ),
-            ],
+          IconButton(
+            icon: const Icon(Icons.add),
+            onPressed: () =>
+                ref.read(historyProvider.notifier).newChat(),
+            tooltip: 'New chat (archives the current one)',
           ),
         ],
       ),

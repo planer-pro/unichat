@@ -1,5 +1,7 @@
 import 'package:hive/hive.dart';
 
+import 'package:unichat/models/chat_attachment.dart';
+
 part 'chat_message.g.dart';
 
 @HiveType(typeId: 0)
@@ -25,6 +27,11 @@ class ChatMessage {
   @HiveField(6)
   final List<String>? codeBlocks;
 
+  /// Files attached to this message (append-only field 7 — older records
+  /// simply read back as null).
+  @HiveField(7)
+  final List<ChatAttachment>? attachments;
+
   ChatMessage({
     required this.id,
     required this.content,
@@ -34,6 +41,7 @@ class ChatMessage {
     this.isStreaming = false,
     this.isEditable = false,
     this.codeBlocks,
+    this.attachments,
   })  : timestampMillis = timestampMillis ??
             timestamp?.millisecondsSinceEpoch ??
             DateTime.now().millisecondsSinceEpoch;
@@ -47,6 +55,7 @@ class ChatMessage {
     bool? isStreaming,
     bool? isEditable,
     List<String>? codeBlocks,
+    List<ChatAttachment>? attachments,
   }) {
     return ChatMessage(
       id: id ?? this.id,
@@ -57,18 +66,21 @@ class ChatMessage {
       isStreaming: isStreaming ?? this.isStreaming,
       isEditable: isEditable ?? this.isEditable,
       codeBlocks: codeBlocks ?? this.codeBlocks,
+      attachments: attachments ?? this.attachments,
     );
   }
 
   factory ChatMessage.createUser({
     required String id,
     required String content,
+    List<ChatAttachment>? attachments,
   }) {
     return ChatMessage(
       id: id,
       content: content,
       isUser: true,
       isEditable: true,
+      attachments: attachments,
     );
   }
 

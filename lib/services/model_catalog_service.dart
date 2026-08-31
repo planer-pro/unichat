@@ -4,7 +4,6 @@ import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:unichat/config/providers.dart';
-import 'package:unichat/services/env_service.dart';
 
 /// Where the models shown to the user came from.
 enum ModelSource { fresh, cached, fallback }
@@ -70,13 +69,13 @@ class ModelCatalogService {
       'model_cache_${provider.name}';
 
   /// Fetches the model list over the network. Throws on any failure.
-  Future<List<ModelInfo>> fetch(AppProvider provider) async {
+  /// [apiKey] is required for providers whose /models endpoint is not public.
+  Future<List<ModelInfo>> fetch(AppProvider provider, {String? apiKey}) async {
     final def = ProviderCatalog.of(provider);
     final headers = <String, String>{};
     if (def.modelsRequireAuth) {
-      final apiKey = EnvService.get(def.envKey);
-      if (apiKey.isEmpty) {
-        throw Exception('${def.envKey} is not configured');
+      if (apiKey == null || apiKey.isEmpty) {
+        throw Exception('API key for ${def.label} is not set');
       }
       headers['Authorization'] = 'Bearer $apiKey';
     }

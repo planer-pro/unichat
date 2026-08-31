@@ -1,50 +1,57 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:unichat/widgets/code_highlighter.dart';
 import 'package:markdown/markdown.dart' as md;
 
+/// Renders one chat message as markdown. Font sizes (message text / code text)
+/// come from Settings and scale every style in this sheet.
 class MarkdownMessage extends StatelessWidget {
   final String content;
   final bool isUser;
+  final double messageFontSize;
+  final double codeFontSize;
 
   const MarkdownMessage({
     super.key,
     required this.content,
     required this.isUser,
+    this.messageFontSize = 16,
+    this.codeFontSize = 15,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final messageColor = isUser ? Colors.white : theme.colorScheme.onSurface;
 
     return MarkdownBody(
       data: content,
       selectable: true,
       builders: {
-        'code': CodeHighlighterBuilder(),
+        'code': CodeHighlighterBuilder(codeFontSize: codeFontSize),
       },
       styleSheet: MarkdownStyleSheet(
-        code: const TextStyle(
-          backgroundColor: Color(0xFF2D2D2D),
+        code: TextStyle(
+          backgroundColor: const Color(0xFF222833),
           fontFamily: 'monospace',
-          color: Color(0xFFD4D4D4),
-          fontSize: 14,
+          color: const Color(0xFF61AFEF),
+          fontSize: codeFontSize,
           fontWeight: FontWeight.w500,
-          height: 1.5,
+          height: 1.4,
         ),
         codeblockDecoration: BoxDecoration(
-          color: const Color(0xFF1E1E1E),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: const Color(0xFF3E3E3E),
-            width: 1,
-          ),
+          color: const Color(0xFF14181F),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0xFF2A3244), width: 1),
         ),
         codeblockPadding: const EdgeInsets.all(12),
         blockquote: TextStyle(
           color: isUser ? Colors.white70 : theme.colorScheme.onSurface,
           fontStyle: FontStyle.italic,
+          fontSize: messageFontSize,
         ),
         blockquoteDecoration: BoxDecoration(
           border: Border(
@@ -59,51 +66,49 @@ class MarkdownMessage extends StatelessWidget {
         blockquotePadding: const EdgeInsets.symmetric(horizontal: 12),
         listBullet: TextStyle(
           color: isUser ? Colors.white70 : theme.colorScheme.onSurface,
+          fontSize: messageFontSize,
         ),
         h1: TextStyle(
-          color: isUser ? Colors.white : theme.colorScheme.onSurface,
-          fontSize: 24,
+          color: messageColor,
+          fontSize: messageFontSize * 1.5,
           fontWeight: FontWeight.bold,
         ),
         h2: TextStyle(
-          color: isUser ? Colors.white : theme.colorScheme.onSurface,
-          fontSize: 20,
+          color: messageColor,
+          fontSize: messageFontSize * 1.3,
           fontWeight: FontWeight.bold,
         ),
         h3: TextStyle(
-          color: isUser ? Colors.white : theme.colorScheme.onSurface,
-          fontSize: 18,
+          color: messageColor,
+          fontSize: messageFontSize * 1.15,
           fontWeight: FontWeight.bold,
         ),
         h4: TextStyle(
-          color: isUser ? Colors.white : theme.colorScheme.onSurface,
-          fontSize: 16,
+          color: messageColor,
+          fontSize: messageFontSize,
           fontWeight: FontWeight.bold,
         ),
         h5: TextStyle(
-          color: isUser ? Colors.white : theme.colorScheme.onSurface,
-          fontSize: 14,
+          color: messageColor,
+          fontSize: messageFontSize * 0.92,
           fontWeight: FontWeight.bold,
         ),
         h6: TextStyle(
-          color: isUser ? Colors.white : theme.colorScheme.onSurface,
-          fontSize: 12,
+          color: messageColor,
+          fontSize: messageFontSize * 0.85,
           fontWeight: FontWeight.bold,
         ),
-        p: TextStyle(
-          color: isUser ? Colors.white : theme.colorScheme.onSurface,
-          fontSize: 16,
-        ),
+        p: TextStyle(color: messageColor, fontSize: messageFontSize),
         a: const TextStyle(
-          color: Color(0xFF569CD6),
+          color: Color(0xFF61AFEF),
           decoration: TextDecoration.underline,
         ),
         strong: TextStyle(
-          color: isUser ? Colors.white : theme.colorScheme.onSurface,
+          color: messageColor,
           fontWeight: FontWeight.bold,
         ),
         em: TextStyle(
-          color: isUser ? Colors.white : theme.colorScheme.onSurface,
+          color: messageColor,
           fontStyle: FontStyle.italic,
         ),
       ),
@@ -111,119 +116,162 @@ class MarkdownMessage extends StatelessWidget {
   }
 }
 
+/// Builds code blocks (with header + copy button) and inline code spans.
 class CodeHighlighterBuilder extends MarkdownElementBuilder {
+  final double codeFontSize;
+
+  CodeHighlighterBuilder({required this.codeFontSize});
+
   @override
   Widget? visitElementAfter(md.Element element, TextStyle? preferredStyle) {
-    final language = element.attributes['class']?.replaceFirst('language-', '') ?? '';
+    final language =
+        element.attributes['class']?.replaceFirst('language-', '') ?? '';
     final code = element.textContent;
 
-    if (code.contains('\n')) {
-      // Code block with copy button
-      return Container(
-        decoration: BoxDecoration(
-          color: const Color(0xFF1E1E1E),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: const Color(0xFF3E3E3E),
-            width: 1,
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Header with language label and copy button
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: const BoxDecoration(
-                color: Color(0xFF2D2D2D),
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(8),
-                  topRight: Radius.circular(8),
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    language.isNotEmpty ? language.toUpperCase() : 'CODE',
-                    style: const TextStyle(
-                      color: Color(0xFF858585),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: () {
-                      Clipboard.setData(ClipboardData(text: code));
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.copy,
-                            size: 16,
-                            color: Color(0xFF858585),
-                          ),
-                          SizedBox(width: 4),
-                          Text(
-                            'Copy',
-                            style: TextStyle(
-                              color: Color(0xFF858585),
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            // Code content
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Text.rich(
-                  TextSpan(
-                    children: CodeHighlighter.highlight(
-                      code,
-                      language,
-                      const TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 14,
-                        color: Color(0xFFD4D4D4),
-                        height: 1.5,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    } else {
-      // Inline code
+    if (!code.contains('\n')) {
+      // Inline code.
       return Text.rich(
         TextSpan(
           children: CodeHighlighter.highlight(
             code,
             language,
-            const TextStyle(
+            TextStyle(
               fontFamily: 'monospace',
-              fontSize: 14,
-              color: Color(0xFF4EC9B0),
+              fontSize: codeFontSize,
+              color: const Color(0xFF61AFEF),
               fontWeight: FontWeight.w500,
             ),
           ),
         ),
       );
     }
+
+    // Code block: header (language + copy) above a horizontally scrollable
+    // highlighted body, visually distinct from the bubble background.
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFF14181F),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFF2A3244), width: 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+            decoration: const BoxDecoration(
+              color: Color(0xFF1B2130),
+              borderRadius: BorderRadius.only(
+                topLeft: Radius.circular(9),
+                topRight: Radius.circular(9),
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  language.isNotEmpty ? language.toUpperCase() : 'CODE',
+                  style: const TextStyle(
+                    color: Color(0xFF7D8590),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+                _CopyButton(code: code),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Text.rich(
+                TextSpan(
+                  children: CodeHighlighter.highlight(
+                    code,
+                    language,
+                    TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: codeFontSize,
+                      color: CodeHighlighter.defaultColor,
+                      height: 1.5,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Copy button with real press feedback: a Material/InkWell ripple and a
+/// green "Copied" confirmation that replaces label and icon for 1.5 s.
+class _CopyButton extends StatefulWidget {
+  final String code;
+
+  const _CopyButton({required this.code});
+
+  @override
+  State<_CopyButton> createState() => _CopyButtonState();
+}
+
+class _CopyButtonState extends State<_CopyButton> {
+  bool _copied = false;
+  Timer? _resetTimer;
+
+  @override
+  void dispose() {
+    _resetTimer?.cancel();
+    super.dispose();
+  }
+
+  void _copy() {
+    Clipboard.setData(ClipboardData(text: widget.code));
+    setState(() => _copied = true);
+    _resetTimer?.cancel();
+    _resetTimer = Timer(const Duration(milliseconds: 1500), () {
+      if (mounted) setState(() => _copied = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color =
+        _copied ? const Color(0xFF98C379) : const Color(0xFF7D8590);
+
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(6),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(6),
+        hoverColor: Colors.white.withValues(alpha: 0.06),
+        splashColor: Colors.white.withValues(alpha: 0.12),
+        highlightColor: Colors.white.withValues(alpha: 0.10),
+        onTap: _copy,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                _copied ? Icons.check : Icons.copy,
+                size: 15,
+                color: color,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                _copied ? 'Copied' : 'Copy',
+                style: TextStyle(color: color, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

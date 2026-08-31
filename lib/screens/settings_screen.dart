@@ -4,8 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unichat/config/providers.dart';
 import 'package:unichat/providers/config_provider.dart';
 import 'package:unichat/screens/model_picker_screen.dart';
-import 'package:unichat/services/env_service.dart';
+import 'package:unichat/services/api_key_validator.dart';
 import 'package:unichat/services/model_catalog_service.dart';
+
+final apiKeyValidatorProvider = Provider<ApiKeyValidator>((ref) {
+  return ApiKeyValidator();
+});
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -52,34 +56,8 @@ class SettingsScreen extends ConsumerWidget {
                         .read(configProvider.notifier)
                         .setProvider(selection.first),
                   ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Icon(
-                        config.isKeyConfigured
-                            ? Icons.key
-                            : Icons.key_off,
-                        size: 18,
-                        color: config.isKeyConfigured
-                            ? Colors.green
-                            : Colors.orange,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          config.isKeyConfigured
-                              ? 'API key configured (${config.definition.envKey})'
-                              : 'API key missing — set '
-                                  '${config.definition.envKey} in .env or '
-                                  '~/.config/unichat/env',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                  const SizedBox(height: 16),
+                  _ApiKeyField(provider: config.provider),
                 ],
               ),
             ),
@@ -155,6 +133,35 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 16),
+          _sectionTitle(theme, 'Appearance'),
+          Card(
+            color: theme.colorScheme.surface,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Column(
+                children: [
+                  _FontSizeSlider(
+                    icon: Icons.chat_bubble_outline,
+                    label: 'Message text size',
+                    value: config.messageFontSize,
+                    onChanged: (value) => ref
+                        .read(configProvider.notifier)
+                        .setMessageFontSize(value),
+                  ),
+                  const Divider(height: 1),
+                  _FontSizeSlider(
+                    icon: Icons.code,
+                    label: 'Code text size',
+                    value: config.codeFontSize,
+                    onChanged: (value) => ref
+                        .read(configProvider.notifier)
+                        .setCodeFontSize(value),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
           _sectionTitle(theme, 'About'),
           Card(
             color: theme.colorScheme.surface,
@@ -163,7 +170,7 @@ class SettingsScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildInfoRow('Version', '2.0.0', theme),
+                  _buildInfoRow('Version', '2.1.0', theme),
                   const SizedBox(height: 12),
                   _buildInfoRow(
                       'Provider', config.definition.label, theme),
@@ -171,10 +178,8 @@ class SettingsScreen extends ConsumerWidget {
                   _buildInfoRow('Model', config.model, theme),
                   const SizedBox(height: 12),
                   _buildInfoRow(
-                    'Keys',
-                    EnvService.get(config.definition.envKey).isEmpty
-                        ? 'not set'
-                        : 'from .env / ~/.config/unichat/env',
+                    'API key',
+                    config.isKeyConfigured ? 'set for ${config.definition.label}' : 'not set',
                     theme,
                   ),
                 ],
@@ -257,6 +262,246 @@ class SettingsScreen extends ConsumerWidget {
               color: theme.colorScheme.onSurface,
             ),
           ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One row of the Appearance section: icon + label + slider + current value.
+class _FontSizeSlider extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final double value;
+  final ValueChanged<double> onChanged;
+
+  const _FontSizeSlider({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Slider(
+            value: value.clamp(
+              AppConfig.minFontSize,
+              AppConfig.maxFontSize,
+            ),
+            min: AppConfig.minFontSize,
+            max: AppConfig.maxFontSize,
+            divisions:
+                (AppConfig.maxFontSize - AppConfig.minFontSize).round(),
+            label: '${value.round()}',
+            onChanged: onChanged,
+          ),
+        ),
+        SizedBox(
+          width: 28,
+          child: Text(
+            '${value.round()}',
+            textAlign: TextAlign.end,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// API-key input for one provider. The key is stored in SharedPreferences the
+/// moment it is entered; the suffix icon shows a live validation verdict:
+/// green check when the provider accepts the key, red cross when it is
+/// missing/malformed/rejected, spinner while checking.
+class _ApiKeyField extends ConsumerStatefulWidget {
+  final AppProvider provider;
+
+  const _ApiKeyField({required this.provider});
+
+  @override
+  ConsumerState<_ApiKeyField> createState() => _ApiKeyFieldState();
+}
+
+class _ApiKeyFieldState extends ConsumerState<_ApiKeyField> {
+  final TextEditingController _controller = TextEditingController();
+  final FocusNode _focusNode = FocusNode();
+  final GlobalKey<FormFieldState<String>> _fieldKey =
+      GlobalKey<FormFieldState<String>>();
+
+  bool _obscured = true;
+  bool _checking = false;
+  ApiKeyVerdict? _verdict;
+  AppProvider? _loadedProvider;
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(_onFocusChanged);
+  }
+
+  @override
+  void dispose() {
+    _focusNode.removeListener(_onFocusChanged);
+    _focusNode.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onFocusChanged() {
+    if (!_focusNode.hasFocus) _submit();
+  }
+
+  /// Loads the stored key whenever the active provider changes and kicks off
+  /// a live check so an already-configured provider shows its verdict.
+  void _syncWithProvider(String key) {
+    final provider = widget.provider;
+    if (_loadedProvider == provider) return;
+    _loadedProvider = provider;
+    _controller.text = key;
+    _verdict = null;
+    _checking = key.trim().isNotEmpty;
+    if (_checking) _validate();
+  }
+
+  Future<void> _submit() async {
+    final value = _controller.text;
+    await ref.read(configProvider.notifier).setApiKey(widget.provider, value);
+    await _validate();
+  }
+
+  Future<void> _validate() async {
+    final value = _controller.text;
+    if (value.trim().isEmpty) {
+      setState(() {
+        _checking = false;
+        _verdict = ApiKeyVerdict.missing;
+      });
+      return;
+    }
+
+    setState(() {
+      _checking = true;
+      _verdict = null;
+    });
+    final verdict = await ref
+        .read(apiKeyValidatorProvider)
+        .validate(widget.provider, value);
+    if (!mounted || _controller.text != value) return;
+    setState(() {
+      _checking = false;
+      _verdict = verdict;
+    });
+  }
+
+  (IconData, Color, String) _statusVisual(String label) {
+    final theme = Theme.of(context);
+    if (_checking) {
+      return (Icons.more_horiz, theme.colorScheme.onSurfaceVariant,
+          'Checking key…');
+    }
+    final verdict = _verdict;
+    if (verdict == ApiKeyVerdict.valid) {
+      return (Icons.check_circle, Colors.green, 'Key works');
+    }
+    if (verdict == ApiKeyVerdict.invalid) {
+      return (Icons.cancel, Colors.red, '$label rejected this key');
+    }
+    if (verdict == ApiKeyVerdict.invalidFormat) {
+      return (Icons.cancel, Colors.red, 'This does not look like a $label key');
+    }
+    if (verdict == ApiKeyVerdict.networkError) {
+      return (Icons.wifi_off, theme.colorScheme.onSurfaceVariant,
+          'Could not reach $label to check the key');
+    }
+    // No verdict yet and not checking: verdict depends on whether a key is set.
+    if (_controller.text.trim().isEmpty) {
+      return (Icons.cancel, Colors.red, 'Key for $label is not set');
+    }
+    return (Icons.help_outline, theme.colorScheme.onSurfaceVariant, '');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final config = ref.watch(configProvider);
+    _syncWithProvider(config.apiKeyOf(widget.provider));
+
+    final label = ProviderCatalog.of(widget.provider).label;
+    final (icon, color, caption) = _statusVisual(label);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextFormField(
+          key: _fieldKey,
+          controller: _controller,
+          focusNode: _focusNode,
+          obscureText: _obscured,
+          autofillHints: const [],
+          decoration: InputDecoration(
+            labelText: '$label API key',
+            hintText: 'Paste the key for this provider',
+            prefixIcon: const Icon(Icons.key_outlined, size: 20),
+            suffixIcon: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_checking)
+                  const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                else
+                  Icon(icon, size: 20, color: color),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(
+                    _obscured ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                    size: 20,
+                  ),
+                  tooltip: _obscured ? 'Show key' : 'Hide key',
+                  onPressed: () => setState(() => _obscured = !_obscured),
+                ),
+              ],
+            ),
+            border: const OutlineInputBorder(),
+            isDense: true,
+          ),
+          style: const TextStyle(fontSize: 14),
+          onFieldSubmitted: (_) => _submit(),
+          onChanged: (_) {
+            // Typing invalidates the previous verdict.
+            if (_verdict != null || _checking) {
+              setState(() {
+                _verdict = null;
+                _checking = false;
+              });
+            }
+          },
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                caption,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: color.withValues(alpha: 0.9),
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );

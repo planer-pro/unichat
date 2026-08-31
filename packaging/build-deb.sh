@@ -5,7 +5,7 @@
 # Output: packaging/unichat_<VERSION>-1_amd64.deb
 set -euo pipefail
 
-VERSION=2.0.0
+VERSION=2.1.0
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUNDLE_DIR="$ROOT_DIR/build/linux/x64/release/bundle"
 STAGE="$ROOT_DIR/packaging/.stage"

@@ -36,6 +36,11 @@ class ProviderDefinition {
   final String defaultModel;
   final String envKey;
 
+  /// Endpoint used to live-check an API key (sent with the Bearer header).
+  /// Defaults to [modelsUrl] when null; OpenRouter overrides it because its
+  /// models endpoint is public and would accept any key.
+  final String? keyCheckUrl;
+
   /// Static list used when the network and the cache are both unavailable.
   final List<ModelInfo> fallbackModels;
 
@@ -50,9 +55,12 @@ class ProviderDefinition {
     required this.defaultModel,
     this.codingChatUrl,
     required this.envKey,
+    this.keyCheckUrl,
     required this.fallbackModels,
     this.modelsRequireAuth = false,
   });
+
+  String get keyValidationUrl => keyCheckUrl ?? modelsUrl;
 
   Map<String, String> authHeaders(String apiKey) {
     final headers = <String, String>{
@@ -132,6 +140,7 @@ class ProviderCatalog {
       modelsUrl: 'https://openrouter.ai/api/v1/models',
       defaultModel: openRouterDefaultModel,
       envKey: 'OPENROUTER_API_KEY',
+      keyCheckUrl: 'https://openrouter.ai/api/v1/auth/key',
       fallbackModels: openRouterFallbackModels,
     ),
   };

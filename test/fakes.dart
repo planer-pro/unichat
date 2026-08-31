@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:unichat/config/providers.dart';
 import 'package:unichat/models/chat_message.dart';
+import 'package:unichat/models/conversation.dart';
 import 'package:unichat/services/chat_api_service.dart';
 import 'package:unichat/services/chat_storage_service.dart';
+import 'package:unichat/services/conversation_storage_service.dart';
 import 'package:unichat/services/model_catalog_service.dart';
 
 /// In-memory [MessageStore] recording everything the notifier persists.
@@ -32,11 +34,42 @@ class FakeMessageStore implements MessageStore {
   }
 }
 
-/// Catalog service that never touches the network or SharedPreferences.
-class NoopCatalogService extends ModelCatalogService {
+/// In-memory [ConversationStore]; `getAll` sorts by update time, newest
+/// first, exactly like the Hive implementation.
+class FakeConversationStore implements ConversationStore {
+  final Map<String, Conversation> _conversations = {};
+
   @override
-  Future<List<ModelInfo>> fetch(AppProvider provider) async =>
-      ProviderCatalog.of(provider).fallbackModels;
+  List<Conversation> getAll() {
+    final list = _conversations.values.toList()
+      ..sort((a, b) => b.updatedAtMillis.compareTo(a.updatedAtMillis));
+    return list;
+  }
+
+  @override
+  Future<void> save(Conversation conversation) async {
+    _conversations[conversation.id] = conversation;
+  }
+
+  @override
+  Future<Conversation?> remove(String id) async => _conversations.remove(id);
+
+  @override
+  Future<void> clear() async {
+    _conversations.clear();
+  }
+}
+
+/// Catalog service that never touches the network or SharedPreferences;
+/// records which providers were fetched (and with which key).
+class NoopCatalogService extends ModelCatalogService {
+  final List<({AppProvider provider, String? apiKey})> fetches = [];
+
+  @override
+  Future<List<ModelInfo>> fetch(AppProvider provider, {String? apiKey}) async {
+    fetches.add((provider: provider, apiKey: apiKey));
+    return ProviderCatalog.of(provider).fallbackModels;
+  }
 
   @override
   Future<CachedModels?> readCache(AppProvider provider) async => null;

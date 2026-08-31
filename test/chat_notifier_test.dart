@@ -1,4 +1,3 @@
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -6,15 +5,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unichat/config/providers.dart';
 import 'package:unichat/providers/chat_provider.dart';
 import 'package:unichat/providers/config_provider.dart';
-import 'package:unichat/services/env_service.dart';
 
 import 'fakes.dart';
 
 void main() {
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
-    EnvService.resetForTest();
-    dotenv.testLoad(fileInput: '');
+    // The legacy-import flag keeps tests away from the developer's real
+    // ~/.config/unichat/env during the one-time key migration.
+    SharedPreferences.setMockInitialValues({
+      'legacy_keys_imported': true,
+    });
   });
 
   late Stream<String> Function() behavior;

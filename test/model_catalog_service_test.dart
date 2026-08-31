@@ -2,12 +2,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:unichat/config/providers.dart';
-import 'package:unichat/services/env_service.dart';
 import 'package:unichat/services/model_catalog_service.dart';
 
 /// Dio adapter serving a canned JSON body — no network involved.
@@ -36,9 +34,7 @@ ModelCatalogService _service(String body) =>
 
 void main() {
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
-    EnvService.resetForTest();
-    dotenv.testLoad(fileInput: '');
+    SharedPreferences.setMockInitialValues({'legacy_keys_imported': true});
   });
 
   group('fetch (OpenRouter)', () {
@@ -101,7 +97,6 @@ void main() {
     });
 
     test('synthesizes display names from ids', () async {
-      dotenv.testLoad(fileInput: 'GLM_API_KEY=test-key');
       final payload = jsonEncode({
         'data': [
           {'id': 'glm-5.3', 'object': 'model', 'owned_by': 'zhipu'},
@@ -109,7 +104,8 @@ void main() {
         ],
       });
 
-      final models = await _service(payload).fetch(AppProvider.glm);
+      final models =
+          await _service(payload).fetch(AppProvider.glm, apiKey: 'test-key');
 
       expect(models.map((m) => m.name).toList(), ['GLM 4.5 AIR', 'GLM 5.3']);
       expect(models.every((m) => m.contextLength == null), isTrue);
