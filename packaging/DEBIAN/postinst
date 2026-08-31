@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+
+if [ -x "$(command -v update-desktop-database)" ]; then
+  update-desktop-database -q /usr/share/applications || true
+fi
+if [ -x "$(command -v gtk-update-icon-cache)" ]; then
+  gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
+fi
+
+echo "UniChat 2.0.0 installed. Launch with 'unichat'."
+
+exit 0

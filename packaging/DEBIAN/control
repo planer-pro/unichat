@@ -1,0 +1,11 @@
+Package: unichat
+Version: 2.0.0
+Section: utils
+Priority: optional
+Architecture: amd64
+Depends: libgtk-3-0, libglib2.0-0, libc6
+Installed-Size: REPLACE_INSTALLED_SIZE
+Maintainer: planer <planer@localhost>
+Description: UniChat - multi-provider AI chat client
+ Flutter desktop chat client for GLM (BigModel) and OpenRouter with
+ streaming responses, markdown rendering and local chat history.

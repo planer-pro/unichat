@@ -1,0 +1,12 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=UniChat
+Comment=Multi-provider AI chat client (GLM / OpenRouter)
+Exec=/opt/unichat/unichat
+Icon=unichat
+Terminal=false
+Categories=Network;Chat;
+Keywords=chat;ai;llm;glm;openrouter;assistant;
+StartupWMClass=com.unichat.app
+StartupNotify=false

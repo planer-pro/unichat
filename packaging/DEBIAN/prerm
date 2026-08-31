@@ -1,0 +1,9 @@
+#!/bin/sh
+set -e
+
+# Refresh the desktop database only; user data is never touched.
+if [ "$1" = "remove" ] && [ -x "$(command -v update-desktop-database)" ]; then
+  update-desktop-database -q /usr/share/applications || true
+fi
+
+exit 0
