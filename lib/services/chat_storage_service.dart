@@ -1,6 +1,7 @@
 import 'package:hive_flutter/hive_flutter.dart';
 
 import 'package:unichat/models/chat_message.dart';
+import 'package:unichat/services/hive_recovery.dart';
 
 /// Storage abstraction so tests can substitute an in-memory implementation.
 abstract class MessageStore {
@@ -23,7 +24,7 @@ class ChatStorageService implements MessageStore {
     if (!Hive.isAdapterRegistered(0)) {
       Hive.registerAdapter(ChatMessageAdapter());
     }
-    await Hive.openBox<ChatMessage>(_chatBoxName);
+    await openBoxRecoverably<ChatMessage>(_chatBoxName);
     return _instance ??= ChatStorageService();
   }
 

@@ -2,6 +2,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 
 import 'package:unichat/models/chat_attachment.dart';
 import 'package:unichat/models/conversation.dart';
+import 'package:unichat/services/hive_recovery.dart';
 
 /// Storage abstraction for archived chats so tests can substitute an
 /// in-memory implementation.
@@ -32,7 +33,7 @@ class ConversationStorageService implements ConversationStore {
     if (!Hive.isAdapterRegistered(2)) {
       Hive.registerAdapter(ChatAttachmentAdapter());
     }
-    await Hive.openBox<Conversation>(_boxName);
+    await openBoxRecoverably<Conversation>(_boxName);
     return _instance ??= ConversationStorageService();
   }
 

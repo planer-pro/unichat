@@ -62,6 +62,11 @@ lib/
 │   ├── conversation.dart      Hive-persisted Conversation archive entry (typeId 1)
 │   └── chat_attachment.dart   ChatAttachment (typeId 2): name/mime + text or base64 payload
 ├── services/
+│   ├── hive_recovery.dart    openBoxRecoverably: a corrupt box file (unknown typeId,
+│   │                          broken frame) is renamed to <box>.hive.corrupt and a
+│   │                          fresh box opens — startup must never die on bad data;
+│   │                          wraps the open in runZonedGuarded because Hive mirrors
+│   │                          open failures into an orphaned completer future
 │   ├── model_catalog_service.dart  fetches /models (apiKey param), filters text->text &
 │   │                          non-deprecated, sorts, caches in SharedPreferences (TTL 24h)
 │   ├── chat_api_service.dart  sendMessage / sendMessageStream, ChatApiException,
