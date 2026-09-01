@@ -320,10 +320,11 @@ class _FontSizeSlider extends StatelessWidget {
   }
 }
 
-/// API-key input for one provider. The key is stored in SharedPreferences the
-/// moment it is entered; the suffix icon shows a live validation verdict:
-/// green check when the provider accepts the key, red cross when it is
-/// missing/malformed/rejected, spinner while checking.
+/// API-key input for one provider. The key is stored only through the
+/// explicit Save/Delete buttons (Enter in the field also saves); the suffix
+/// icon shows a live validation verdict: green check when the provider
+/// accepts the key, red cross when it is missing/malformed/rejected,
+/// spinner while checking.
 class _ApiKeyField extends ConsumerStatefulWidget {
   final AppProvider provider;
 
@@ -335,39 +336,32 @@ class _ApiKeyField extends ConsumerStatefulWidget {
 
 class _ApiKeyFieldState extends ConsumerState<_ApiKeyField> {
   final TextEditingController _controller = TextEditingController();
-  final FocusNode _focusNode = FocusNode();
-  final GlobalKey<FormFieldState<String>> _fieldKey =
-      GlobalKey<FormFieldState<String>>();
 
   bool _obscured = true;
   bool _checking = false;
   ApiKeyVerdict? _verdict;
   AppProvider? _loadedProvider;
-
-  @override
-  void initState() {
-    super.initState();
-    _focusNode.addListener(_onFocusChanged);
-  }
+  String? _loadedKey;
 
   @override
   void dispose() {
-    _focusNode.removeListener(_onFocusChanged);
-    _focusNode.dispose();
     _controller.dispose();
     super.dispose();
   }
 
-  void _onFocusChanged() {
-    if (!_focusNode.hasFocus) _submit();
-  }
-
-  /// Loads the stored key whenever the active provider changes and kicks off
-  /// a live check so an already-configured provider shows its verdict.
+  /// Loads the stored key into the field whenever the active provider or the
+  /// stored value itself changes (preferences land after the first build)
+  /// and kicks off a live check so an already-configured provider shows its
+  /// verdict. Unsaved edits survive: while the stored key stays the same the
+  /// field is left alone. When the field already holds the new stored value
+  /// the change came from our own Save — validation already runs there.
   void _syncWithProvider(String key) {
     final provider = widget.provider;
-    if (_loadedProvider == provider) return;
+    final providerChanged = _loadedProvider != provider;
+    if (!providerChanged && _loadedKey == key) return;
     _loadedProvider = provider;
+    _loadedKey = key;
+    if (!providerChanged && _controller.text == key) return;
     _controller.text = key;
     _verdict = null;
     _checking = key.trim().isNotEmpty;
@@ -376,8 +370,41 @@ class _ApiKeyFieldState extends ConsumerState<_ApiKeyField> {
 
   Future<void> _submit() async {
     final value = _controller.text;
+    // Saving an empty field must not silently delete the stored key — that
+    // is what the Delete button is for.
+    if (value.trim().isEmpty) {
+      await _validate();
+      return;
+    }
     await ref.read(configProvider.notifier).setApiKey(widget.provider, value);
     await _validate();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+              '${ProviderCatalog.of(widget.provider).label} key saved'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  /// Wipes the stored key for this provider and clears the field.
+  Future<void> _delete() async {
+    await ref.read(configProvider.notifier).setApiKey(widget.provider, '');
+    if (!mounted) return;
+    setState(() {
+      _controller.clear();
+      _checking = false;
+      _verdict = ApiKeyVerdict.missing;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+            '${ProviderCatalog.of(widget.provider).label} key deleted'),
+        duration: const Duration(seconds: 2),
+      ),
+    );
   }
 
   Future<void> _validate() async {
@@ -433,19 +460,20 @@ class _ApiKeyFieldState extends ConsumerState<_ApiKeyField> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final config = ref.watch(configProvider);
     _syncWithProvider(config.apiKeyOf(widget.provider));
 
     final label = ProviderCatalog.of(widget.provider).label;
     final (icon, color, caption) = _statusVisual(label);
+    final storedKey = config.apiKeyOf(widget.provider);
+    final canSave = _controller.text.trim().isNotEmpty && !_checking;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         TextFormField(
-          key: _fieldKey,
           controller: _controller,
-          focusNode: _focusNode,
           obscureText: _obscured,
           autofillHints: const [],
           decoration: InputDecoration(
@@ -478,15 +506,13 @@ class _ApiKeyFieldState extends ConsumerState<_ApiKeyField> {
             isDense: true,
           ),
           style: const TextStyle(fontSize: 14),
-          onFieldSubmitted: (_) => _submit(),
           onChanged: (_) {
-            // Typing invalidates the previous verdict.
-            if (_verdict != null || _checking) {
-              setState(() {
-                _verdict = null;
-                _checking = false;
-              });
-            }
+            // Typing invalidates the previous verdict and re-enables Save.
+            // The key itself is stored only through the Save/Delete buttons.
+            setState(() {
+              _verdict = null;
+              _checking = false;
+            });
           },
         ),
         const SizedBox(height: 8),
@@ -500,6 +526,25 @@ class _ApiKeyFieldState extends ConsumerState<_ApiKeyField> {
                   color: color.withValues(alpha: 0.9),
                 ),
               ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            FilledButton.tonalIcon(
+              onPressed: canSave ? _submit : null,
+              icon: const Icon(Icons.save_outlined, size: 18),
+              label: const Text('Save key'),
+            ),
+            const SizedBox(width: 8),
+            OutlinedButton.icon(
+              onPressed: storedKey.isEmpty ? null : _delete,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: theme.colorScheme.error,
+              ),
+              icon: const Icon(Icons.delete_outline, size: 18),
+              label: const Text('Delete key'),
             ),
           ],
         ),
