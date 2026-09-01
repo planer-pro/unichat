@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:unichat/config/providers.dart';
+import 'package:unichat/l10n/app_strings.dart';
 import 'package:unichat/providers/config_provider.dart';
 import 'package:unichat/screens/model_picker_screen.dart';
 import 'package:unichat/services/api_key_validator.dart';
@@ -18,6 +19,7 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final config = ref.watch(configProvider);
+    final strings = config.strings;
     final catalog = config.catalogs[config.provider];
 
     final currentModel = _findModelName(catalog, config.model);
@@ -27,15 +29,15 @@ class SettingsScreen extends ConsumerWidget {
       appBar: AppBar(
         backgroundColor: theme.colorScheme.surface,
         elevation: 0,
-        title: const Text(
-          'Settings',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        title: Text(
+          strings.settings,
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _sectionTitle(theme, 'Provider'),
+          _sectionTitle(theme, strings.provider),
           Card(
             color: theme.colorScheme.surface,
             child: Padding(
@@ -63,14 +65,46 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 16),
-          _sectionTitle(theme, 'Model'),
+          _sectionTitle(theme, strings.language),
+          Card(
+            color: theme.colorScheme.surface,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: DropdownButtonFormField<AppLanguage>(
+                initialValue: config.language,
+                decoration: InputDecoration(
+                  labelText: strings.language,
+                  prefixIcon: const Icon(Icons.translate_outlined, size: 20),
+                  border: const OutlineInputBorder(),
+                  isDense: true,
+                ),
+                items: const [
+                  DropdownMenuItem(
+                    value: AppLanguage.english,
+                    child: Text('English'),
+                  ),
+                  DropdownMenuItem(
+                    value: AppLanguage.russian,
+                    child: Text('Русский'),
+                  ),
+                ],
+                onChanged: (value) {
+                  if (value != null) {
+                    ref.read(configProvider.notifier).setLanguage(value);
+                  }
+                },
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          _sectionTitle(theme, strings.model),
           Card(
             color: theme.colorScheme.surface,
             child: Column(
               children: [
                 ListTile(
                   leading: const Icon(Icons.smart_toy_outlined),
-                  title: const Text('Current model'),
+                  title: Text(strings.currentModel),
                   subtitle: Text(
                     currentModel,
                     overflow: TextOverflow.ellipsis,
@@ -110,7 +144,7 @@ class SettingsScreen extends ConsumerWidget {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            _sourceLabel(catalog),
+                            _sourceLabel(catalog, strings),
                             style: TextStyle(
                               fontSize: 12,
                               color: theme.colorScheme.onSurfaceVariant,
@@ -119,7 +153,7 @@ class SettingsScreen extends ConsumerWidget {
                         ),
                         IconButton(
                           icon: const Icon(Icons.refresh, size: 18),
-                          tooltip: 'Refresh model list',
+                          tooltip: strings.refreshModelList,
                           onPressed: catalog.loading
                               ? null
                               : () => ref
@@ -133,7 +167,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 16),
-          _sectionTitle(theme, 'Appearance'),
+          _sectionTitle(theme, strings.appearance),
           Card(
             color: theme.colorScheme.surface,
             child: Padding(
@@ -142,7 +176,7 @@ class SettingsScreen extends ConsumerWidget {
                 children: [
                   _FontSizeSlider(
                     icon: Icons.chat_bubble_outline,
-                    label: 'Message text size',
+                    label: strings.messageTextSize,
                     value: config.messageFontSize,
                     onChanged: (value) => ref
                         .read(configProvider.notifier)
@@ -151,7 +185,7 @@ class SettingsScreen extends ConsumerWidget {
                   const Divider(height: 1),
                   _FontSizeSlider(
                     icon: Icons.code,
-                    label: 'Code text size',
+                    label: strings.codeTextSize,
                     value: config.codeFontSize,
                     onChanged: (value) => ref
                         .read(configProvider.notifier)
@@ -162,7 +196,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 16),
-          _sectionTitle(theme, 'About'),
+          _sectionTitle(theme, strings.about),
           Card(
             color: theme.colorScheme.surface,
             child: Padding(
@@ -170,16 +204,18 @@ class SettingsScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildInfoRow('Version', '2.1.0', theme),
+                  _buildInfoRow(strings.version, '2.1.0', theme),
                   const SizedBox(height: 12),
                   _buildInfoRow(
-                      'Provider', config.definition.label, theme),
+                      strings.provider, config.definition.label, theme),
                   const SizedBox(height: 12),
-                  _buildInfoRow('Model', config.model, theme),
+                  _buildInfoRow(strings.model, config.model, theme),
                   const SizedBox(height: 12),
                   _buildInfoRow(
-                    'API key',
-                    config.isKeyConfigured ? 'set for ${config.definition.label}' : 'not set',
+                    strings.apiKeyLabel,
+                    config.isKeyConfigured
+                        ? strings.keySetFor(config.definition.label)
+                        : strings.keyNotSet,
                     theme,
                   ),
                 ],
@@ -210,19 +246,19 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
-  static String _sourceLabel(ModelCatalogState catalog) {
+  static String _sourceLabel(ModelCatalogState catalog, AppStrings strings) {
     switch (catalog.source) {
       case ModelSource.fresh:
-        return 'Updated just now';
+        return strings.updatedJustNow;
       case ModelSource.cached:
         final age = catalog.fetchedAt == null
             ? null
             : DateTime.now().difference(catalog.fetchedAt!);
-        if (age == null) return 'Cached list';
+        if (age == null) return strings.cachedList;
         final hours = age.inHours;
-        return hours > 0 ? 'Cached · $hours h ago' : 'Cached · just now';
+        return hours > 0 ? strings.cachedHoursAgo(hours) : strings.cachedJustNow;
       case ModelSource.fallback:
-        return 'Built-in list (offline)';
+        return strings.builtinListOffline;
     }
   }
 
@@ -379,10 +415,11 @@ class _ApiKeyFieldState extends ConsumerState<_ApiKeyField> {
     await ref.read(configProvider.notifier).setApiKey(widget.provider, value);
     await _validate();
     if (mounted) {
+      final label = ProviderCatalog.of(widget.provider).label;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-              '${ProviderCatalog.of(widget.provider).label} key saved'),
+          content:
+              Text(ref.read(configProvider).strings.keySaved(label)),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -398,10 +435,10 @@ class _ApiKeyFieldState extends ConsumerState<_ApiKeyField> {
       _checking = false;
       _verdict = ApiKeyVerdict.missing;
     });
+    final label = ProviderCatalog.of(widget.provider).label;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-            '${ProviderCatalog.of(widget.provider).label} key deleted'),
+        content: Text(ref.read(configProvider).strings.keyDeleted(label)),
         duration: const Duration(seconds: 2),
       ),
     );
@@ -431,29 +468,29 @@ class _ApiKeyFieldState extends ConsumerState<_ApiKeyField> {
     });
   }
 
-  (IconData, Color, String) _statusVisual(String label) {
+  (IconData, Color, String) _statusVisual(String label, AppStrings strings) {
     final theme = Theme.of(context);
     if (_checking) {
       return (Icons.more_horiz, theme.colorScheme.onSurfaceVariant,
-          'Checking key…');
+          strings.checkingKey);
     }
     final verdict = _verdict;
     if (verdict == ApiKeyVerdict.valid) {
-      return (Icons.check_circle, Colors.green, 'Key works');
+      return (Icons.check_circle, Colors.green, strings.keyWorks);
     }
     if (verdict == ApiKeyVerdict.invalid) {
-      return (Icons.cancel, Colors.red, '$label rejected this key');
+      return (Icons.cancel, Colors.red, strings.keyRejected(label));
     }
     if (verdict == ApiKeyVerdict.invalidFormat) {
-      return (Icons.cancel, Colors.red, 'This does not look like a $label key');
+      return (Icons.cancel, Colors.red, strings.keyBadFormat(label));
     }
     if (verdict == ApiKeyVerdict.networkError) {
       return (Icons.wifi_off, theme.colorScheme.onSurfaceVariant,
-          'Could not reach $label to check the key');
+          strings.keyNetworkError(label));
     }
     // No verdict yet and not checking: verdict depends on whether a key is set.
     if (_controller.text.trim().isEmpty) {
-      return (Icons.cancel, Colors.red, 'Key for $label is not set');
+      return (Icons.cancel, Colors.red, strings.keyNotSetFor(label));
     }
     return (Icons.help_outline, theme.colorScheme.onSurfaceVariant, '');
   }
@@ -462,10 +499,11 @@ class _ApiKeyFieldState extends ConsumerState<_ApiKeyField> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final config = ref.watch(configProvider);
+    final strings = config.strings;
     _syncWithProvider(config.apiKeyOf(widget.provider));
 
     final label = ProviderCatalog.of(widget.provider).label;
-    final (icon, color, caption) = _statusVisual(label);
+    final (icon, color, caption) = _statusVisual(label, strings);
     final storedKey = config.apiKeyOf(widget.provider);
     final canSave = _controller.text.trim().isNotEmpty && !_checking;
 
@@ -477,8 +515,8 @@ class _ApiKeyFieldState extends ConsumerState<_ApiKeyField> {
           obscureText: _obscured,
           autofillHints: const [],
           decoration: InputDecoration(
-            labelText: '$label API key',
-            hintText: 'Paste the key for this provider',
+            labelText: strings.providerKeyField(label),
+            hintText: strings.keyFieldHint,
             prefixIcon: const Icon(Icons.key_outlined, size: 20),
             suffixIcon: Row(
               mainAxisSize: MainAxisSize.min,
@@ -497,7 +535,7 @@ class _ApiKeyFieldState extends ConsumerState<_ApiKeyField> {
                     _obscured ? Icons.visibility_outlined : Icons.visibility_off_outlined,
                     size: 20,
                   ),
-                  tooltip: _obscured ? 'Show key' : 'Hide key',
+                  tooltip: _obscured ? strings.showKey : strings.hideKey,
                   onPressed: () => setState(() => _obscured = !_obscured),
                 ),
               ],
@@ -535,7 +573,7 @@ class _ApiKeyFieldState extends ConsumerState<_ApiKeyField> {
             FilledButton.tonalIcon(
               onPressed: canSave ? _submit : null,
               icon: const Icon(Icons.save_outlined, size: 18),
-              label: const Text('Save key'),
+              label: Text(strings.saveKey),
             ),
             const SizedBox(width: 8),
             OutlinedButton.icon(
@@ -544,7 +582,7 @@ class _ApiKeyFieldState extends ConsumerState<_ApiKeyField> {
                 foregroundColor: theme.colorScheme.error,
               ),
               icon: const Icon(Icons.delete_outline, size: 18),
-              label: const Text('Delete key'),
+              label: Text(strings.deleteKey),
             ),
           ],
         ),

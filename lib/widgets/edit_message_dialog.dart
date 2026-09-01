@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 
+import 'package:unichat/l10n/app_strings.dart';
+
 class EditMessageDialog extends StatefulWidget {
   final String initialContent;
+  final AppStrings strings;
 
   const EditMessageDialog({
     super.key,
     required this.initialContent,
+    required this.strings,
   });
 
   @override
@@ -39,7 +43,7 @@ class _EditMessageDialogState extends State<EditMessageDialog> {
 
     return AlertDialog(
       backgroundColor: theme.colorScheme.surface,
-      title: const Text('Edit Message'),
+      title: Text(widget.strings.editMessageTitle),
       content: SizedBox(
         width: double.maxFinite,
         child: TextField(
@@ -63,14 +67,14 @@ class _EditMessageDialogState extends State<EditMessageDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(widget.strings.cancel),
         ),
         TextButton(
           onPressed: _handleSave,
           style: TextButton.styleFrom(
             foregroundColor: theme.colorScheme.primary,
           ),
-          child: const Text('Save'),
+          child: Text(widget.strings.save),
         ),
       ],
     );

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unichat/providers/config_provider.dart';
 import 'package:unichat/widgets/code_highlighter.dart';
 import 'package:markdown/markdown.dart' as md;
 
@@ -211,16 +213,17 @@ class CodeHighlighterBuilder extends MarkdownElementBuilder {
 
 /// Copy button with real press feedback: a Material/InkWell ripple and a
 /// green "Copied" confirmation that replaces label and icon for 1.5 s.
-class _CopyButton extends StatefulWidget {
+/// Label text follows the configured UI language.
+class _CopyButton extends ConsumerStatefulWidget {
   final String code;
 
   const _CopyButton({required this.code});
 
   @override
-  State<_CopyButton> createState() => _CopyButtonState();
+  ConsumerState<_CopyButton> createState() => _CopyButtonState();
 }
 
-class _CopyButtonState extends State<_CopyButton> {
+class _CopyButtonState extends ConsumerState<_CopyButton> {
   bool _copied = false;
   Timer? _resetTimer;
 
@@ -241,6 +244,7 @@ class _CopyButtonState extends State<_CopyButton> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = ref.watch(configProvider).strings;
     final color =
         _copied ? const Color(0xFF98C379) : const Color(0xFF7D8590);
 
@@ -265,7 +269,7 @@ class _CopyButtonState extends State<_CopyButton> {
               ),
               const SizedBox(width: 5),
               Text(
-                _copied ? 'Copied' : 'Copy',
+                _copied ? strings.copied : strings.copy,
                 style: TextStyle(color: color, fontSize: 12),
               ),
             ],

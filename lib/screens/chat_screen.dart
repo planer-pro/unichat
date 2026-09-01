@@ -61,7 +61,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: Theme.of(context).colorScheme.surface,
-        title: const Text('Error'),
+        title: Text(ref.read(configProvider).strings.error),
         content: Text(error),
         actions: [
           TextButton(
@@ -69,7 +69,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               Navigator.pop(context);
               ref.read(chatProvider.notifier).clearError();
             },
-            child: const Text('OK'),
+            child: Text(ref.read(configProvider).strings.ok),
           ),
         ],
       ),
@@ -81,9 +81,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Copied to clipboard'),
-          duration: Duration(seconds: 2),
+        SnackBar(
+          content: Text(ref.read(configProvider).strings.copiedToClipboard),
+          duration: const Duration(seconds: 2),
         ),
       );
     }
@@ -94,6 +94,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       context: context,
       builder: (context) => EditMessageDialog(
         initialContent: message.content,
+        strings: ref.read(configProvider).strings,
       ),
     );
 
@@ -156,13 +157,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               context,
               MaterialPageRoute(builder: (context) => const SettingsScreen()),
             ),
-            tooltip: 'Settings',
+            tooltip: config.strings.settingsTooltip,
           ),
           IconButton(
             icon: const Icon(Icons.add),
             onPressed: () =>
                 ref.read(historyProvider.notifier).newChat(),
-            tooltip: 'New chat (archives the current one)',
+            tooltip: config.strings.newChatTooltip,
           ),
         ],
       ),
@@ -181,7 +182,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          'Start a conversation',
+                          config.strings.startConversation,
                           style: TextStyle(
                             fontSize: 18,
                             color:
@@ -190,7 +191,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'Send a message to begin chatting',
+                          config.strings.sendToBegin,
                           style: TextStyle(
                             fontSize: 14,
                             color:
@@ -223,12 +224,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 children: [
                   const Icon(Icons.edit, size: 16),
                   const SizedBox(width: 8),
-                  const Text('Editing message...'),
+                  Text(config.strings.editingMessage),
                   const Spacer(),
                   TextButton(
                     onPressed: () =>
                         ref.read(chatProvider.notifier).cancelEdit(),
-                    child: const Text('Cancel'),
+                    child: Text(config.strings.cancel),
                   ),
                 ],
               ),

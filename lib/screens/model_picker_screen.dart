@@ -22,6 +22,7 @@ class _ModelPickerScreenState extends ConsumerState<ModelPickerScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final config = ref.watch(configProvider);
+    final strings = config.strings;
     final catalog = config.catalogs[widget.provider];
     final models = catalog?.models ?? const <ModelInfo>[];
     final currentModel =
@@ -42,7 +43,7 @@ class _ModelPickerScreenState extends ConsumerState<ModelPickerScreen> {
         backgroundColor: theme.colorScheme.surface,
         elevation: 0,
         title: Text(
-          'Select model · ${ProviderCatalog.of(widget.provider).label}',
+          strings.selectModel(ProviderCatalog.of(widget.provider).label),
           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
         ),
         actions: [
@@ -58,7 +59,7 @@ class _ModelPickerScreenState extends ConsumerState<ModelPickerScreen> {
           else
             IconButton(
               icon: const Icon(Icons.refresh),
-              tooltip: 'Refresh list',
+              tooltip: strings.refreshList,
               onPressed: () => ref
                   .read(configProvider.notifier)
                   .refreshModels(widget.provider),
@@ -71,7 +72,7 @@ class _ModelPickerScreenState extends ConsumerState<ModelPickerScreen> {
             child: TextField(
               onChanged: (value) => setState(() => _query = value.toLowerCase()),
               decoration: InputDecoration(
-                hintText: 'Search ${models.length} models...',
+                hintText: strings.searchModels(models.length),
                 prefixIcon: const Icon(Icons.search),
                 isDense: true,
                 filled: true,
@@ -95,7 +96,7 @@ class _ModelPickerScreenState extends ConsumerState<ModelPickerScreen> {
                   child: filtered.isEmpty
                       ? Center(
                           child: Text(
-                            'No models match "$_query"',
+                            strings.noModelsMatch(_query),
                             style: TextStyle(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -123,7 +124,7 @@ class _ModelPickerScreenState extends ConsumerState<ModelPickerScreen> {
                               ),
                               subtitle: Text(
                                 model.contextLength != null
-                                    ? '${model.id} · ${(model.contextLength! / 1000).round()}k context'
+                                    ? '${model.id} · ${strings.contextK((model.contextLength! / 1000).round())}'
                                     : model.id,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -143,14 +144,15 @@ class _ModelPickerScreenState extends ConsumerState<ModelPickerScreen> {
   }
 }
 
-class _SourceBanner extends StatelessWidget {
+class _SourceBanner extends ConsumerWidget {
   final ModelCatalogState catalog;
 
   const _SourceBanner({required this.catalog});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final strings = ref.watch(configProvider).strings;
     if (catalog.error != null) {
       return Container(
         width: double.infinity,
@@ -172,9 +174,9 @@ class _SourceBanner extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Text(
         switch (catalog.source) {
-          ModelSource.fresh => 'Live list from the provider',
-          ModelSource.cached => 'Cached list (offline)',
-          ModelSource.fallback => 'Built-in fallback list (offline)',
+          ModelSource.fresh => strings.liveList,
+          ModelSource.cached => strings.cachedListOffline,
+          ModelSource.fallback => strings.fallbackListOffline,
         },
         style: TextStyle(
           fontSize: 12,

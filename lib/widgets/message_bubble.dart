@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:unichat/models/chat_attachment.dart';
+import 'package:unichat/l10n/app_strings.dart';
 import 'package:unichat/models/chat_message.dart';
 import 'package:unichat/providers/config_provider.dart';
 import 'package:unichat/widgets/markdown_message.dart';
@@ -26,6 +27,7 @@ class MessageBubble extends ConsumerWidget {
     final theme = Theme.of(context);
     final config = ref.watch(configProvider);
     final isUser = message.isUser;
+    final strings = config.strings;
 
     return Align(
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
@@ -80,7 +82,7 @@ class MessageBubble extends ConsumerWidget {
                     ),
                   const SizedBox(height: 4),
                   Text(
-                    _formatTime(message.timestamp),
+                    _formatTime(message.timestamp, strings),
                     style: TextStyle(
                       color: isUser
                           ? Colors.white70
@@ -94,6 +96,7 @@ class MessageBubble extends ConsumerWidget {
             if (message.content.isNotEmpty && !message.isStreaming)
               MessageActions(
                 isUser: isUser,
+                strings: strings,
                 onCopy: onCopy,
                 onEdit: onEdit,
               ),
@@ -103,16 +106,16 @@ class MessageBubble extends ConsumerWidget {
     );
   }
 
-  String _formatTime(DateTime timestamp) {
+  String _formatTime(DateTime timestamp, AppStrings strings) {
     final now = DateTime.now();
     final difference = now.difference(timestamp);
 
     if (difference.inSeconds < 60) {
-      return 'Just now';
+      return strings.justNow;
     } else if (difference.inMinutes < 60) {
-      return '${difference.inMinutes}m ago';
+      return strings.minutesAgo(difference.inMinutes);
     } else if (difference.inHours < 24) {
-      return '${difference.inHours}h ago';
+      return strings.hoursAgo(difference.inHours);
     } else {
       return '${timestamp.day}/${timestamp.month}/${timestamp.year}';
     }

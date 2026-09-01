@@ -6,10 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:unichat/config/providers.dart';
+import 'package:unichat/l10n/app_strings.dart';
 import 'package:unichat/services/model_catalog_service.dart';
 
 /// Live application configuration: active provider, per-provider API keys and
-/// model selection, UI font sizes and the (auto-refreshed) model catalogs.
+/// model selection, UI font sizes, UI language and the (auto-refreshed)
+/// model catalogs.
 class AppConfig {
   static const double minFontSize = 12;
   static const double maxFontSize = 24;
@@ -23,6 +25,7 @@ class AppConfig {
   final String openRouterApiKey;
   final double messageFontSize;
   final double codeFontSize;
+  final AppLanguage language;
   final Map<AppProvider, ModelCatalogState> catalogs;
 
   const AppConfig({
@@ -33,6 +36,7 @@ class AppConfig {
     this.openRouterApiKey = '',
     this.messageFontSize = defaultMessageFontSize,
     this.codeFontSize = defaultCodeFontSize,
+    this.language = AppLanguage.english,
     this.catalogs = const {},
   });
 
@@ -45,6 +49,9 @@ class AppConfig {
 
   bool get isKeyConfigured => apiKey.isNotEmpty;
 
+  /// Strings for the selected UI language.
+  AppStrings get strings => AppStrings(language);
+
   String apiKeyOf(AppProvider provider) =>
       provider == AppProvider.glm ? glmApiKey : openRouterApiKey;
 
@@ -56,6 +63,7 @@ class AppConfig {
     String? openRouterApiKey,
     double? messageFontSize,
     double? codeFontSize,
+    AppLanguage? language,
     Map<AppProvider, ModelCatalogState>? catalogs,
   }) {
     return AppConfig(
@@ -66,6 +74,7 @@ class AppConfig {
       openRouterApiKey: openRouterApiKey ?? this.openRouterApiKey,
       messageFontSize: messageFontSize ?? this.messageFontSize,
       codeFontSize: codeFontSize ?? this.codeFontSize,
+      language: language ?? this.language,
       catalogs: catalogs ?? this.catalogs,
     );
   }
@@ -104,6 +113,7 @@ class ConfigNotifier extends StateNotifier<AppConfig> {
           prefs.getDouble('font_code'),
           AppConfig.defaultCodeFontSize,
         ),
+        language: _languageOf(prefs.getString('language')),
       );
     } catch (_) {
       // Defaults stay in place when preferences are unavailable.
@@ -117,6 +127,9 @@ class ConfigNotifier extends StateNotifier<AppConfig> {
       AppConfig.maxFontSize,
     ).toDouble();
   }
+
+  static AppLanguage _languageOf(String? stored) =>
+      stored == 'ru' ? AppLanguage.russian : AppLanguage.english;
 
   /// One-time import of API keys from the removed env-file mechanism
   /// (`~/.config/unichat/env`, then the project `.env`) into preferences,
@@ -329,6 +342,16 @@ class ConfigNotifier extends StateNotifier<AppConfig> {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setDouble('font_code', state.codeFontSize);
+    } catch (_) {}
+  }
+
+  /// UI language (Settings dropdown). Everything watching [configProvider]
+  /// re-renders in the new language immediately.
+  Future<void> setLanguage(AppLanguage language) async {
+    state = state.copyWith(language: language);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('language', language == AppLanguage.russian ? 'ru' : 'en');
     } catch (_) {}
   }
 }

@@ -21,13 +21,14 @@ class ChatAttachmentAdapter extends TypeAdapter<ChatAttachment> {
       mime: fields[1] as String,
       textContent: fields[2] as String?,
       base64Content: fields[3] as String?,
+      byteSize: fields[4] as int?,
     );
   }
 
   @override
   void write(BinaryWriter writer, ChatAttachment obj) {
     writer
-      ..writeByte(4)
+      ..writeByte(5)
       ..writeByte(0)
       ..write(obj.name)
       ..writeByte(1)
@@ -35,7 +36,9 @@ class ChatAttachmentAdapter extends TypeAdapter<ChatAttachment> {
       ..writeByte(2)
       ..write(obj.textContent)
       ..writeByte(3)
-      ..write(obj.base64Content);
+      ..write(obj.base64Content)
+      ..writeByte(4)
+      ..write(obj.byteSize);
   }
 
   @override

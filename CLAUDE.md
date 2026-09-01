@@ -14,8 +14,10 @@ UniChat is a Flutter desktop chat client (Linux/GTK primary target) that talks t
 Features: streaming (SSE) responses, markdown rendering with a homegrown code
 highlighter (One Dark palette), chat history drawer with archived chats,
 per-provider model catalogs that refresh automatically from each provider's
-`/models` endpoint, editing/retrying messages, file attachments (images go out
-as multimodal `image_url` parts, text files are folded into the prompt).
+`/models` endpoint, editing/retrying messages, file attachments of any type
+(images go out as multimodal `image_url` parts, text files are folded into
+the prompt, binaries travel as a note), clipboard screenshot paste (Ctrl+V),
+and a Settings-switched UI language (English / Русский).
 
 State management is **Riverpod** (StateNotifier), networking is **dio**
 (`ResponseType.stream` for SSE). Persistence: Hive for the current chat and the
@@ -50,6 +52,9 @@ lib/
 ├── app.dart                   MaterialApp, dark ColorScheme, title 'UniChat'
 ├── config/providers.dart      AppProvider enum + ProviderDefinition table (URLs, defaults,
 │                              fallback model lists, key-check URL, auth headers)
+├── l10n/app_strings.dart      AppLanguage enum + AppStrings: every UI string in
+│                              English/Russian (plurals + dates included); reached
+│                              via configProvider — no context l10n lookup
 ├── models/
 │   ├── api_models.dart        JSON DTOs: ChatCompletionRequest/Response, ApiChatMessage
 │   │                          (content string OR multimodal contentParts), TokenUsage, ApiError*
@@ -128,12 +133,18 @@ the .deb contains no keys at all.
 
 ## Attachments
 
-`file_picker` next to the send button. Images (png/jpg/jpeg/gif/webp/bmp,
-≤ 5 MB) travel as `image_url` data-URL parts and need a multimodal model —
-text-only models answer with a provider error (shown in the standard error
-dialog). Text files (≤ 200 KB, extension allow-list in `chat_attachment.dart`)
-are folded into the prompt as `Attached file \`name\`:` fenced blocks by
-`ChatApiService._toApiMessage`.
+`file_picker` next to the send button accepts **any** file (no extension
+filter). What travels to the model is decided by `ChatAttachment.fromBytes`
+from content, not the name: images (extension or magic bytes, ≤ 5 MB) go out
+as `image_url` data-URL parts (multimodal model needed — text-only models
+answer with a provider error in the standard dialog); valid UTF-8 ≤ 200 KB is
+folded into the prompt as `Attached file \`name\`:` fenced blocks; anything
+else (PDF/ZIP/…) keeps only name+size (`@HiveField(4) byteSize`) and the model
+gets a one-line note that the file exists.
+
+Ctrl+V in the input field pastes from the system clipboard: a PNG screenshot
+(probed via `wl-paste`, then `xclip`) becomes an image attachment chip, plain
+text is inserted at the caret.
 
 ## Model catalog behaviour
 

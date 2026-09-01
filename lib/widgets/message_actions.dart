@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 
+import 'package:unichat/l10n/app_strings.dart';
+
 class MessageActions extends StatelessWidget {
   final bool isUser;
+  final AppStrings strings;
   final VoidCallback? onCopy;
   final VoidCallback? onEdit;
 
   const MessageActions({
     super.key,
     required this.isUser,
+    required this.strings,
     this.onCopy,
     this.onEdit,
   });
@@ -22,13 +26,13 @@ class MessageActions extends StatelessWidget {
           if (onCopy != null)
             _buildActionButton(
               icon: Icons.copy,
-              tooltip: 'Copy',
+              tooltip: strings.copy,
               onPressed: onCopy!,
             ),
           if (isUser && onEdit != null)
             _buildActionButton(
               icon: Icons.edit_outlined,
-              tooltip: 'Edit',
+              tooltip: strings.edit,
               onPressed: onEdit!,
             ),
         ],

@@ -193,6 +193,40 @@ void main() {
     expect(error.glmCode, '1301');
   });
 
+  test('binary attachments become a note and keep content a string', () async {
+    final adapter = _ScriptedAdapter(
+      200,
+      '{"id":"1","choices":[{"index":0,"message":{"role":"assistant",'
+          '"content":"ok"},"finish_reason":"stop"}]}',
+    );
+    final message = ChatMessage.createUser(
+      id: '1',
+      content: 'look at this',
+      attachments: [
+        ChatAttachment.fromBytes(
+          name: 'archive.zip',
+          bytes: List<int>.filled(64, 0xFF),
+          fileSize: 123456,
+        ),
+      ],
+    );
+
+    await _service(adapter).sendMessage(
+      provider: AppProvider.openrouter,
+      model: 'z-ai/glm-5.3',
+      apiKey: 'k',
+      messages: [message],
+    );
+
+    final body = adapter.lastRequestBody!;
+    final messages = body['messages'] as List<dynamic>;
+    final content = messages.single['content'];
+    expect(content, isA<String>());
+    expect(content, contains('look at this'));
+    expect(content, contains('Attached file `archive.zip`'));
+    expect(content, contains('this file type cannot be sent'));
+  });
+
   test('image attachments are sent as multimodal image_url parts', () async {
     final adapter = _ScriptedAdapter(
       200,

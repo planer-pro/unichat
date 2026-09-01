@@ -76,14 +76,23 @@ class ChatApiService {
     final text = StringBuffer(msg.content);
     for (final attachment in attachments) {
       final textContent = attachment.textContent;
-      if (attachment.isImage || textContent == null || textContent.isEmpty) {
-        continue;
+      if (attachment.isImage) continue;
+      if (textContent != null && textContent.isNotEmpty) {
+        final fence = _fenceLanguageOf(attachment.name);
+        text.write(
+          '\n\nAttached file `${attachment.name}`:'
+          '\n```$fence\n$textContent\n```',
+        );
+      } else if (attachment.isBinaryNote) {
+        // Binary attachment (PDF, ZIP, …): the API has no channel for it,
+        // but the model should know the file exists.
+        final kb = ((attachment.byteSize ?? 0) / 1024).round();
+        text.write(
+          '\n\nAttached file `${attachment.name}` '
+          '(${attachment.mime}, $kb KB) — this file type cannot be sent, '
+          'only its name is included.',
+        );
       }
-      final fence = _fenceLanguageOf(attachment.name);
-      text.write(
-        '\n\nAttached file `${attachment.name}`:'
-        '\n```$fence\n$textContent\n```',
-      );
     }
     final combined = text.toString();
 

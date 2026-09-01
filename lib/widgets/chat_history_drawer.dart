@@ -1,19 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:unichat/l10n/app_strings.dart';
+
 import 'package:unichat/models/conversation.dart';
+import 'package:unichat/providers/config_provider.dart';
 import 'package:unichat/providers/history_provider.dart';
-
-const List<String> _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
-
-String _formatDate(DateTime date) {
-  final hh = date.hour.toString().padLeft(2, '0');
-  final mm = date.minute.toString().padLeft(2, '0');
-  return '${_months[date.month - 1]} ${date.day}, $hh:$mm';
-}
 
 /// Left slide-out with archived chats: tap a chat to load it, Delete next to
 /// it to drop it, and "Clear history" at the bottom to wipe the archive.
@@ -24,6 +16,7 @@ class ChatHistoryDrawer extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final chats = ref.watch(historyProvider).chats;
+    final strings = ref.watch(configProvider).strings;
 
     return Drawer(
       backgroundColor: theme.colorScheme.surface,
@@ -35,7 +28,7 @@ class ChatHistoryDrawer extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
               child: Text(
-                'Chat history',
+                strings.chatHistory,
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
@@ -47,8 +40,8 @@ class ChatHistoryDrawer extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: Text(
                 chats.isEmpty
-                    ? 'Archived chats appear here'
-                    : '${chats.length} saved ${chats.length == 1 ? 'chat' : 'chats'}',
+                    ? strings.archivedAppearHere
+                    : strings.savedChats(chats.length),
                 style: TextStyle(
                   fontSize: 12,
                   color: theme.colorScheme.onSurfaceVariant,
@@ -62,7 +55,7 @@ class ChatHistoryDrawer extends ConsumerWidget {
                       child: Padding(
                         padding: const EdgeInsets.all(24),
                         child: Text(
-                          'No saved chats yet.\nPress "+" in the toolbar to\narchive the current chat.',
+                          strings.noSavedChats,
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 13,
@@ -92,9 +85,9 @@ class ChatHistoryDrawer extends ConsumerWidget {
                 ),
                 onPressed: chats.isEmpty
                     ? null
-                    : () => _confirmClearHistory(context, ref),
+                    : () => _confirmClearHistory(context, ref, strings),
                 icon: const Icon(Icons.delete_forever, size: 20),
-                label: const Text('Clear history'),
+                label: Text(strings.clearHistory),
               ),
             ),
           ],
@@ -103,19 +96,20 @@ class ChatHistoryDrawer extends ConsumerWidget {
     );
   }
 
-  static void _confirmClearHistory(BuildContext context, WidgetRef ref) {
+  static void _confirmClearHistory(
+    BuildContext context,
+    WidgetRef ref,
+    AppStrings strings,
+  ) {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Clear all chat history?'),
-        content: const Text(
-          'Every archived chat will be deleted. The chat currently on screen '
-          'stays.',
-        ),
+        title: Text(strings.clearHistoryTitle),
+        content: Text(strings.clearHistoryBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
+            child: Text(strings.cancel),
           ),
           TextButton(
             style: TextButton.styleFrom(
@@ -125,7 +119,7 @@ class ChatHistoryDrawer extends ConsumerWidget {
               Navigator.pop(dialogContext);
               ref.read(historyProvider.notifier).clearHistory();
             },
-            child: const Text('Delete all'),
+            child: Text(strings.deleteAll),
           ),
         ],
       ),
@@ -141,6 +135,7 @@ class _ChatListTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final strings = ref.watch(configProvider).strings;
 
     return ListTile(
       dense: true,
@@ -151,7 +146,7 @@ class _ChatListTile extends ConsumerWidget {
         style: const TextStyle(fontSize: 14),
       ),
       subtitle: Text(
-        _formatDate(chat.updatedAt),
+        strings.chatDate(chat.updatedAt),
         style: TextStyle(
           fontSize: 12,
           color: theme.colorScheme.onSurfaceVariant,
@@ -163,7 +158,7 @@ class _ChatListTile extends ConsumerWidget {
           size: 20,
           color: theme.colorScheme.onSurfaceVariant,
         ),
-        tooltip: 'Delete',
+        tooltip: strings.deleteTooltip,
         onPressed: () {
           ref.read(historyProvider.notifier).deleteConversation(chat.id);
         },
